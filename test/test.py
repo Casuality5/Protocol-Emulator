@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, RisingEdge
+from cocotb.triggers import FallingEdge, RisingEdge, Timer
 
 PROGRAMS = json.loads(
     (Path(__file__).resolve().parent / "generated_programs.json").read_text(encoding="utf-8")
@@ -59,6 +59,7 @@ class BusHarness:
         for _ in range(cycles):
             self.apply()
             await RisingEdge(self.dut.clk)
+            await FallingEdge(self.dut.clk)
             self.apply()
 
     async def reset_and_load(self, prog_name: str):
@@ -91,10 +92,11 @@ class BusHarness:
     async def read_shift_reg(self) -> int:
         self.uo_sel = 1
         self.apply()
-        await ClockCycles(self.dut.clk, 1)
+        await Timer(2, unit="ns")
         val = self.get_uo()
         self.uo_sel = 0
         self.apply()
+        await Timer(2, unit="ns")
         return val
 
 
