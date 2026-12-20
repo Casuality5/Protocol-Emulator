@@ -5,7 +5,8 @@
 SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
-SRC_DIR = $(PWD)/../src
+TEST_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+SRC_DIR = $(TEST_DIR)../src
 PROJECT_SOURCES = project.v
 
 ifneq ($(GATES),yes)
@@ -31,7 +32,7 @@ VERILOG_SOURCES += $(wildcard $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog
 VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_stdcell.v
 
 # this gets copied in by the GDS action workflow
-VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
+VERILOG_SOURCES += $(TEST_DIR)gate_level_netlist.v
 
 endif
 
@@ -39,11 +40,19 @@ endif
 COMPILE_ARGS 		+= -I$(SRC_DIR)
 
 # Include the testbench sources:
-VERILOG_SOURCES += $(PWD)/tb.v
+VERILOG_SOURCES += $(TEST_DIR)tb.v
 TOPLEVEL = tb
 
 # List test modules to run, separated by commas and without the .py suffix:
 COCOTB_TEST_MODULES = test
 
-# include cocotb's make rules to take care of the simulator setup
+ifneq ($(shell command -v cocotb-config 2>/dev/null),)
 include $(shell cocotb-config --makefiles)/Makefile.sim
+endif
+
+# Standalone Verilator verification target (runs without cocotb/iverilog)
+sim_verilator:
+	cd $(TEST_DIR) && python3 ../tools/pfsm_asm.py && \
+	verilator --binary --timing --trace -Wno-TIMESCALEMOD -Wno-WIDTHTRUNC -I. \
+	-Mdir obj_dir_tt --top-module tb_all_protocols ../src/project.v tb_all_protocols.v -o sim_tt && \
+	./obj_dir_tt/sim_tt

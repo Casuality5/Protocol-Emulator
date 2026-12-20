@@ -1,56 +1,53 @@
 # Tiny Tapeout project information
 project:
-  title:        ""      # Project title
-  author:       ""      # Your name
-  discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  ""      # One line description of what your project does
-  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
-  clock_hz:     0       # Clock frequency in Hz (or 0 if not applicable)
+  title:        "PFSM Protocol Emulator"
+  author:       "Casuality5"
+  discord:      ""
+  description:  "Reprogrammable Moore FSM protocol emulator with 8:1 condition mux, UI_IN demux loader, shift register, and open-drain/push-pull IOs"
+  language:     "Verilog"
+  clock_hz:     50000000
 
   # How many tiles your design occupies? A single tile is about 202x155 uM.
-  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
+  tiles: "8x4"
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_example"
+  top_module:  "tt_um_casuality5_pfsm_emulator"
 
   # List your project's source files here.
-  # Source files must be in ./src and you must list each source file separately, one per line.
-  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
   source_files:
     - "project.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
-# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: ""
-  ui[1]: ""
-  ui[2]: ""
-  ui[3]: ""
-  ui[4]: ""
-  ui[5]: ""
-  ui[6]: ""
-  ui[7]: ""
+  ui[0]: "PROG_DATA[0] (RE=0) / BIT0 (RE=1)"
+  ui[1]: "PROG_DATA[1] (RE=0) / BIT1 (RE=1)"
+  ui[2]: "PROG_DATA[2] (RE=0) / BIT2 (RE=1)"
+  ui[3]: "PROG_DATA[3] (RE=0) / BIT3 (RE=1)"
+  ui[4]: "PROG_DATA[4] (RE=0) / BIT4 (RE=1)"
+  ui[5]: "PROG_DATA[5] (RE=0) / BIT5 (RE=1)"
+  ui[6]: "PROG_DATA[6] (RE=0) / BIT6 (RE=1)"
+  ui[7]: "PROG_DATA[7] (RE=0) / BIT7 (RE=1)"
 
   # Outputs
-  uo[0]: ""
-  uo[1]: ""
-  uo[2]: ""
-  uo[3]: ""
-  uo[4]: ""
-  uo[5]: ""
-  uo[6]: ""
-  uo[7]: ""
+  uo[0]: "O1 (CS_n / TMS / DONE) if UO_SEL=0 else SHIFT_REG[0]"
+  uo[1]: "O2 (Ready / Status) if UO_SEL=0 else SHIFT_REG[1]"
+  uo[2]: "O3 if UO_SEL=0 else SHIFT_REG[2]"
+  uo[3]: "O4 if UO_SEL=0 else SHIFT_REG[3]"
+  uo[4]: "O5 (PUSH_PULL_EN) if UO_SEL=0 else SHIFT_REG[4]"
+  uo[5]: "O6 (COND_SEL[0]) if UO_SEL=0 else SHIFT_REG[5]"
+  uo[6]: "O7 (COND_SEL[1]) if UO_SEL=0 else SHIFT_REG[6]"
+  uo[7]: "O8 (COND_SEL[2]) if UO_SEL=0 else SHIFT_REG[7]"
 
   # Bidirectional pins
-  uio[0]: ""
-  uio[1]: ""
-  uio[2]: ""
-  uio[3]: ""
-  uio[4]: ""
-  uio[5]: ""
-  uio[6]: ""
-  uio[7]: ""
+  uio[0]: "O0 (SCL / SCLK / SWCLK / TCK / PS2_CLK, Open-Drain/Push-Pull)"
+  uio[1]: "DATA_OUT (TX / MOSI / SDA / DQ / SWDIO / TDI, Open-Drain/Push-Pull)"
+  uio[2]: "DATA_IN (RX / MISO / TDO, Input)"
+  uio[3]: "RE (0 = Program via ui_in Demux, 1 = Run PFSM)"
+  uio[4]: "WR_STB (Rising edge writes ui_in to Demux target when RE=0)"
+  uio[5]: "DEMUX_SEL[0] (RE=0) / EXTIN[0] Trigger (RE=1)"
+  uio[6]: "DEMUX_SEL[1] (RE=0) / EXTIN[1] Aux Input (RE=1)"
+  uio[7]: "UO_SEL (0 = uo_out shows O8..O1, 1 = uo_out shows SHIFT_REG[7:0])"
 
 # Do not change!
 yaml_version: 6

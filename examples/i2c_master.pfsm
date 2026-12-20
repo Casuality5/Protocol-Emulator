@@ -1,0 +1,20 @@
+# I2C Master Open-Drain (O0=SCL, DATA_OUT=SDA)
+# START -> 8-bit Address -> ACK -> 8-bit Data w/ SCL Clock Stretching (COND_O0) -> ACK -> STOP
+state 0:  baud=1 out=1  o9 o0=1 -> cond(EXT0, 0, 1)
+state 1:  baud=4 load out=0 o9 o0=1 -> 2
+state 2:  baud=4 out=0  o9 o0=0 -> 3
+state 3:  baud=4 out=sr o9 o0=0 -> 4
+state 4:  baud=4 out=sr o9 o0=1 -> cond(O0, 4, 5)
+state 5:  baud=4 shift out=sr o9 o0=0 -> cond(CARRY, 3, 6)
+state 6:  baud=4 out=1  o9 o0=0 -> 7
+state 7:  baud=4 out=1  o9 o0=1 -> cond(DATAOUT, 8, 18)
+state 8:  baud=4 load out=0 o9 o2 o0=0 -> 9
+state 9:  baud=4 out=sr o9 o0=0 -> 10
+state 10: baud=4 out=sr o9 o0=1 -> cond(O0, 10, 11)
+state 11: baud=4 shift out=sr o9 o0=0 -> cond(CARRY, 9, 12)
+state 12: baud=4 out=1  o9 o0=0 -> 13
+state 13: baud=4 out=1  o9 o0=1 -> cond(DATAOUT, 14, 18)
+state 14: baud=4 out=0  o9 o0=0 -> 15
+state 15: baud=4 out=0  o9 o0=1 -> 16
+state 16: baud=4 out=1  o9 o1 o0=1 -> 16
+state 18: baud=4 out=1  o9 o0=1 -> 18

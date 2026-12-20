@@ -1,0 +1,15 @@
+# SWD Half-Duplex (O0=SWCLK, DATA_OUT=SWDIO)
+# Sends 8-bit header, 1 turnaround clock, captures 3-bit ACK from slave; O1=1 DONE
+state 0:  baud=1 out=1  o9 o0=0 -> cond(EXT0, 0, 1)
+state 1:  baud=4 load out=0 o9 o0=0 -> 2
+state 2:  baud=4 out=sr o9 o0=0 -> 3
+state 3:  baud=4 shift out=sr o9 o0=1 -> cond(CARRY, 2, 4)
+state 4:  baud=4 out=1  o9 o0=0 -> 5
+state 5:  baud=4 out=1  o9 o0=1 -> 6
+state 6:  baud=4 out=1  o9 o2 o0=0 -> 7
+state 7:  baud=4 shift out=1 o9 o2 o0=1 -> 8
+state 8:  baud=4 out=1  o9 o2 o0=0 -> 9
+state 9:  baud=4 shift out=1 o9 o2 o0=1 -> 10
+state 10: baud=4 out=1  o9 o2 o0=0 -> 11
+state 11: baud=4 shift out=1 o9 o2 o0=1 -> 12
+state 12: baud=4 out=1  o9 o1 o0=0 -> 12

@@ -1,0 +1,7 @@
+# UART TX (8N1, LSB-first, 256 clks/bit)
+# Trigger on EXTIN[0]=1, transmits bit-reversed byte from ui_in[7:0] on DATA_OUT (uio[1])
+state 0: baud=1   out=1 o0=1 -> cond(EXT0, 0, 1)
+state 1: baud=1   load out=1 o0=1 -> 2
+state 2: baud=256 out=0 o0=1 -> 3
+state 3: baud=256 shift out=sr o0=1 -> cond(CARRY, 3, 4)
+state 4: baud=256 out=1 o0=1 -> 0
