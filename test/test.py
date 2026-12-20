@@ -62,6 +62,13 @@ class BusHarness:
             await FallingEdge(self.dut.clk)
             self.apply()
 
+    async def wait_until(self, pred, max_cycles=20000, msg="timeout"):
+        for _ in range(max_cycles):
+            if pred():
+                return
+            await self.step(1)
+        raise AssertionError(f"Watchdog {msg} after {max_cycles} cycles")
+
     async def reset_and_load(self, prog_name: str):
         self.dut.ena.value = 1
         self.dut.ui_in.value = 0
@@ -183,30 +190,24 @@ async def test_i2c_master_stretch(dut):
     bus.re = 1
     await bus.step(1)
     bus.extin = 1
-    while bus.apply()[1] == 1:
-        await bus.step(1)
+    await bus.wait_until(lambda: bus.apply()[1] == 0, msg="I2C START SDA=0")
     bus.extin = 0
     assert bus.apply()[0] == 1
+    await bus.wait_until(lambda: bus.apply()[0] == 0, msg="I2C post-START SCL=0")
 
     addr_rx = 0
     for ibit in range(7, -1, -1):
-        while bus.apply()[0] == 0:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[0] == 1, msg=f"I2C addr bit {ibit} SCL=1")
         addr_rx |= bus.apply()[1] << ibit
-        while bus.apply()[0] == 1:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[0] == 0, msg=f"I2C addr bit {ibit} SCL=0")
     bus.ext_data_low = 1
-    while bus.apply()[0] == 0:
-        await bus.step(1)
-    while bus.apply()[0] == 1:
-        await bus.step(1)
+    await bus.wait_until(lambda: bus.apply()[0] == 1, msg="I2C ACK1 SCL=1")
+    await bus.wait_until(lambda: bus.apply()[0] == 0, msg="I2C ACK1 SCL=0")
     bus.ext_data_low = 0
     bus.dut.ui_in.value = 0x55
 
-    while ((bus.get_uo() >> 1) & 1) == 0:
-        await bus.step(1)
-    while ((bus.get_uo() >> 1) & 1) == 1:
-        await bus.step(1)
+    await bus.wait_until(lambda: ((bus.get_uo() >> 1) & 1) == 1, msg="I2C Byte2 O2=1")
+    await bus.wait_until(lambda: ((bus.get_uo() >> 1) & 1) == 0, msg="I2C Byte2 O2=0")
     bus.ext_o0_low = 1
     await bus.step(20)
     assert bus.apply()[0] == 0
@@ -214,20 +215,15 @@ async def test_i2c_master_stretch(dut):
 
     data_rx = 0
     for ibit in range(7, -1, -1):
-        while bus.apply()[0] == 0:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[0] == 1, msg=f"I2C data bit {ibit} SCL=1")
         data_rx |= bus.apply()[1] << ibit
-        while bus.apply()[0] == 1:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[0] == 0, msg=f"I2C data bit {ibit} SCL=0")
     bus.ext_data_low = 1
-    while bus.apply()[0] == 0:
-        await bus.step(1)
-    while bus.apply()[0] == 1:
-        await bus.step(1)
+    await bus.wait_until(lambda: bus.apply()[0] == 1, msg="I2C ACK2 SCL=1")
+    await bus.wait_until(lambda: bus.apply()[0] == 0, msg="I2C ACK2 SCL=0")
     bus.ext_data_low = 0
 
-    while bus.apply()[1] == 0:
-        await bus.step(1)
+    await bus.wait_until(lambda: bus.apply()[1] == 1, msg="I2C STOP SDA=1")
     assert addr_rx == 0xA0 and data_rx == 0x55 and (bus.get_uo() & 1) == 1
 
 
@@ -243,30 +239,24 @@ async def test_onewire(dut):
 
     ow_wr = 0
     for obit in range(8):
-        while bus.apply()[1] == 1:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[1] == 0, msg=f"1-Wire wr bit {obit} slot start")
         bus.extin = 0
         await bus.step(10)
         ow_wr |= bus.apply()[1] << obit
-        while bus.apply()[1] == 0:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[1] == 1, msg=f"1-Wire wr bit {obit} recovery")
 
-    while ((bus.get_uo() >> 1) & 1) == 0:
-        await bus.step(1)
+    await bus.wait_until(lambda: ((bus.get_uo() >> 1) & 1) == 1, msg="1-Wire read phase O2=1")
     ow_slave_tx = 0x9C
     for obit in range(8):
-        while bus.apply()[1] == 1:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[1] == 0, msg=f"1-Wire rd bit {obit} slot start")
         if ((ow_slave_tx >> obit) & 1) == 0:
             bus.ext_data_low = 1
             await bus.step(21)
             bus.ext_data_low = 0
         else:
-            while bus.apply()[1] == 0:
-                await bus.step(1)
+            await bus.wait_until(lambda: bus.apply()[1] == 1, msg=f"1-Wire rd bit {obit} release")
 
-    while (bus.get_uo() & 1) == 0:
-        await bus.step(1)
+    await bus.wait_until(lambda: (bus.get_uo() & 1) == 1, msg="1-Wire DONE O1=1")
     sr = await bus.read_shift_reg()
     assert ow_wr == 0x6B and rev8(sr) == 0x9C
 
@@ -282,15 +272,12 @@ async def test_ps2(dut):
     bus.extin = 1
     frame = 0
     for pbit in range(11):
-        while bus.apply()[0] == 1:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[0] == 0, msg=f"PS2 bit {pbit} CLK=0")
         bus.extin = 0
         frame |= bus.apply()[1] << pbit
         if pbit < 10:
-            while bus.apply()[0] == 0:
-                await bus.step(1)
-    while (bus.get_uo() & 1) == 0:
-        await bus.step(1)
+            await bus.wait_until(lambda: bus.apply()[0] == 1, msg=f"PS2 bit {pbit} CLK=1")
+    await bus.wait_until(lambda: (bus.get_uo() & 1) == 1, msg="PS2 DONE O1=1")
     assert (frame & 1) == 0 and ((frame >> 1) & 0xFF) == 0x1C and ((frame >> 9) & 1) == 0 and ((frame >> 10) & 1) == 1
 
 
@@ -306,28 +293,21 @@ async def test_swd(dut):
 
     hdr = 0
     for wbit in range(8):
-        while bus.apply()[0] == 0:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[0] == 1, msg=f"SWD hdr bit {wbit} SWCLK=1")
         bus.extin = 0
         hdr |= bus.apply()[1] << wbit
-        while bus.apply()[0] == 1:
-            await bus.step(1)
-    while bus.apply()[0] == 0:
-        await bus.step(1)
-    while bus.apply()[0] == 1:
-        await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[0] == 0, msg=f"SWD hdr bit {wbit} SWCLK=0")
+    await bus.wait_until(lambda: bus.apply()[0] == 1, msg="SWD turn SWCLK=1")
+    await bus.wait_until(lambda: bus.apply()[0] == 0, msg="SWD turn SWCLK=0")
 
     ack_tx = 0b001
     for wbit in range(3):
         bus.ext_data_low = 1 if (((ack_tx >> wbit) & 1) == 0) else 0
-        while bus.apply()[0] == 0:
-            await bus.step(1)
-        while bus.apply()[0] == 1:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[0] == 1, msg=f"SWD ack bit {wbit} SWCLK=1")
+        await bus.wait_until(lambda: bus.apply()[0] == 0, msg=f"SWD ack bit {wbit} SWCLK=0")
     bus.ext_data_low = 0
 
-    while (bus.get_uo() & 1) == 0:
-        await bus.step(1)
+    await bus.wait_until(lambda: (bus.get_uo() & 1) == 1, msg="SWD DONE O1=1")
     sr = await bus.read_shift_reg()
     ack_cap = ((sr & 1) << 2) | (sr & 2) | ((sr >> 2) & 1)
     assert hdr == 0xA5 and ack_cap == 0b001
@@ -346,9 +326,8 @@ async def test_jtag(dut):
     await bus.step(1)
     bus.extin = 1
 
-    for _ in range(14):
-        while bus.apply()[0] == 0:
-            await bus.step(1)
+    for jclk in range(14):
+        await bus.wait_until(lambda: bus.apply()[0] == 1, msg=f"JTAG TCK=1 clk {jclk}")
         bus.extin = 0
         tms = bus.get_uo() & 1
         tdi = bus.apply()[1]
@@ -367,11 +346,9 @@ async def test_jtag(dut):
             tap_state = 6 if tms else 4
         elif tap_state == 6:
             tap_state = 2 if tms else 1
-        while bus.apply()[0] == 1:
-            await bus.step(1)
+        await bus.wait_until(lambda: bus.apply()[0] == 0, msg=f"JTAG TCK=0 clk {jclk}")
         bus.data_in = (tap_dr >> 7) & 1
 
-    while ((bus.get_uo() >> 1) & 1) == 0:
-        await bus.step(1)
+    await bus.wait_until(lambda: ((bus.get_uo() >> 1) & 1) == 1, msg="JTAG DONE O2=1")
     tdo = await bus.read_shift_reg()
     assert tap_state == 1 and tap_dr == 0xCA and tdo == 0x53
