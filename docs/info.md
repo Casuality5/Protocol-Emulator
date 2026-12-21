@@ -24,9 +24,9 @@
 
 ## How to test
 
-1. Compile any `.pfsm` state program with `python3 tools/pfsm_asm.py` (`examples/*.pfsm`).
+1. Compile any `.pfsm` state program with `python3 tools/pfsm_asm.py` (`examples/*.pfsm`), which generates `test/generated_programs.{json,vh}` and `tools/board_programs.py`.
 2. Hold `RE = 0` (`uio_in[3] = 0`) and reset the chip (`rst_n = 0 -> 1`).
-3. Stream the `(DEMUX_SEL, BYTE)` commands over `ui_in[7:0]`, `uio_in[6:5]`, and rising edges on `WR_STB` (`uio_in[4]`).
+3. Stream the `(DEMUX_SEL, BYTE)` commands over `ui_in[7:0]`, `uio_in[6:5]`, and rising edges on `WR_STB` (`uio_in[4]`) — automated on real Tiny Tapeout RP2040/RP2350 demo boards by `tools/tt_upload.py`.
 4. Set `ui_in` to the first byte to transmit (if needed), set `RE = 1`, and pulse `EXTIN[0]` (`uio_in[5]`) if the protocol waits on a start trigger.
 5. Set `UO_SEL = 1` (`uio_in[7] = 1`) at completion to read received bytes directly from `uo_out[7:0]`.
 

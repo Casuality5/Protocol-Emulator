@@ -34,16 +34,38 @@ All bus protocols reside entirely in reprogrammable state and output RAM tables 
 
 ## Quick Start
 
-1. Assemble protocol bitstreams from `.pfsm` sources:
+1. Assemble protocol bitstreams from `.pfsm` sources (updates `test/generated_programs.*` and `tools/board_programs.py`):
    ```bash
    python3 tools/pfsm_asm.py
    ```
-2. Run standalone Verilator pin-level testbench (tests all 8 protocols via external `ui_in`/`WR_STB` programming and `uo_out` readback):
+2. Verify the MicroPython board uploader handshake against the compiled programs:
+   ```bash
+   python3 tools/tt_upload.py
+   ```
+3. Run standalone Verilator pin-level testbench (tests all 8 protocols via external `ui_in`/`WR_STB` programming and `uo_out` readback):
    ```bash
    make -C test sim_verilator
    ```
-3. Run Cocotb (RTL or Gate-Level `GATES=yes`) in the Tiny Tapeout flow:
+4. Run Cocotb (RTL or Gate-Level `GATES=yes`) in the Tiny Tapeout flow:
    ```bash
    cd test && make
    cd test && make GATES=yes
    ```
+
+## Uploading onto Real Silicon (Tiny Tapeout Demo Board RP2040/RP2350)
+
+Copy `tools/tt_upload.py` and `tools/board_programs.py` onto your Tiny Tapeout demo board filesystem and run from the MicroPython REPL:
+
+```python
+import tt_upload
+
+tt = tt_upload.init_board()
+# Example 1: Send 0xA3 over 9600-baud UART TX (9600 * 256 clks/bit = 2,457,600 Hz)
+tt_upload.run_protocol(tt, "uart_tx", tx_byte=tt_upload.rev8(0xA3), clk_hz=2_457_600)
+
+# Example 2: Start SPI Master Mode 0 transfer (MOSI=0xD6), then read captured MISO via UO_SEL=1
+tt_upload.run_protocol(tt, "spi_master", tx_byte=0xD6, clk_hz=1_000_000)
+miso = tt_upload.read_shift_reg(tt)
+```
+
+- `tt_upload.py` stops the PWM clock, holds `RE=0`, resets `rst_n`, streams `(demux_sel, byte)` pairs over `ui_in[7:0]` + `WR_STB` (`uio[4]`), sets internal RP2040/RP2350 pull-ups on open-drain `uio[0]`/`uio[1]`, sets `RE=1`, clocks a deterministic trigger cycle on `EXTIN[0]`, and enables `clock_project_PWM(clk_hz)`.
