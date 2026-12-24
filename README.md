@@ -2,7 +2,7 @@
 
 # PFSM Protocol Emulator (`tt_um_casuality5_pfsm_emulator`)
 
-A reprogrammable, non-CPU **Programmable Finite State Machine (PFSM)** protocol emulator built for the **Tiny Tapeout / Jane Street Protocol Emulator Challenge** (`ihp-sg13cmos5l`, `ttihp27a`).
+A reprogrammable, non-CPU **Programmable Finite State Machine (PFSM)** protocol emulator built for the **Tiny Tapeout / Jane Street Protocol Emulator Challenge** (`ihp-sg13cmos5l`, `ttihp27a`, `4x4` tiles at `25 MHz`).
 
 Instead of hardcoding fixed peripherals, **every serial bus protocol lives in runtime-loaded state and output tables** (`256 × 6` `Stateram` + `64 × 10` `Outputram`). Reset the chip, stream a compiled protocol table over `ui_in[7:0]` + `sel[1:0]`, flip `read_enable = 1`, and the same silicon emulates **UART, I²C Master, 1-Wire, PS/2, SWD, SPI Master Mode 0, or JTAG Master** one protocol at a time—all fitting cleanly inside Tiny Tapeout's **24 user IOs**.
 

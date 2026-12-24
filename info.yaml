@@ -5,10 +5,10 @@ project:
   discord:      ""
   description:  "Reprogrammable Moore FSM protocol emulator with 256x6 state RAM, 64x10 output RAM, 4-speed baud generator, 8-bit shift register, and IO demux loader"
   language:     "Verilog"
-  clock_hz:     50000000
+  clock_hz:     25000000
 
   # How many tiles your design occupies? A single tile is about 202x155 uM.
-  tiles: "8x4"
+  tiles: "4x4"
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
   top_module:  "tt_um_casuality5_pfsm_emulator"

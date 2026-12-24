@@ -42,7 +42,7 @@ module tb_all_protocols;
     );
 
     initial clk = 1'b0;
-    always #10 clk = ~clk;
+    always #20 clk = ~clk;
 
     `include "generated_programs.vh"
 

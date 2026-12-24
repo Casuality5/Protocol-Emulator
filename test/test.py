@@ -107,17 +107,17 @@ class BusHarness:
     async def read_shift_reg(self) -> int:
         self.uo_sel = 1
         self.apply()
-        await Timer(2, unit="ns")
+        await Timer(4, unit="ns")
         val = self.get_uo()
         self.uo_sel = 0
         self.apply()
-        await Timer(2, unit="ns")
+        await Timer(4, unit="ns")
         return val
 
 
 @cocotb.test()
 async def test_uart_tx(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
     bus = BusHarness(dut)
     await bus.reset_and_load("uart_tx")
     bus.dut.ui_in.value = rev8(0xA3)
@@ -140,7 +140,7 @@ async def test_uart_tx(dut):
 
 @cocotb.test()
 async def test_uart_rx(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
     bus = BusHarness(dut)
     await bus.reset_and_load("uart_rx")
     bus.serial_in = 1
@@ -162,7 +162,7 @@ async def test_uart_rx(dut):
 
 @cocotb.test()
 async def test_i2c_master(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
     bus = BusHarness(dut)
     await bus.reset_and_load("i2c_master")
     bus.dut.ui_in.value = 0xA0
@@ -205,7 +205,7 @@ async def test_i2c_master(dut):
 
 @cocotb.test()
 async def test_onewire(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
     bus = BusHarness(dut)
     await bus.reset_and_load("onewire")
     bus.dut.ui_in.value = rev8(0x6B)
@@ -239,7 +239,7 @@ async def test_onewire(dut):
 
 @cocotb.test()
 async def test_ps2(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
     bus = BusHarness(dut)
     await bus.reset_and_load("ps2")
     bus.dut.ui_in.value = rev8(0x1C)
@@ -258,7 +258,7 @@ async def test_ps2(dut):
 
 @cocotb.test()
 async def test_swd(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
     bus = BusHarness(dut)
     await bus.reset_and_load("swd")
     bus.dut.ui_in.value = rev8(0xA5)
@@ -290,7 +290,7 @@ async def test_swd(dut):
 
 @cocotb.test()
 async def test_spi_master(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
     bus = BusHarness(dut)
     await bus.reset_and_load("spi_master")
     bus.dut.ui_in.value = 0xD6
@@ -316,7 +316,7 @@ async def test_spi_master(dut):
 
 @cocotb.test()
 async def test_jtag(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
     bus = BusHarness(dut)
     await bus.reset_and_load("jtag")
     bus.dut.ui_in.value = 0xCA
@@ -356,7 +356,7 @@ async def test_jtag(dut):
 
 @cocotb.test()
 async def test_addr_jump_and_write_protect(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 40, unit="ns").start())
     bus = BusHarness(dut)
     await bus.reset_and_load("spi_master")
 
