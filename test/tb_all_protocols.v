@@ -414,6 +414,103 @@ module tb_all_protocols;
         end
     endtask
 
+    task wr_cmd;
+        input [1:0] cmd_sel;
+        input [7:0] cmd_data;
+        begin
+            @(negedge clk);
+            ext_sel    = cmd_sel;
+            ui_in      = cmd_data;
+            ext_wr_stb = 1'b1;
+            @(posedge clk);
+            @(negedge clk);
+            ext_wr_stb = 1'b0;
+        end
+    endtask
+
+    task test_addr_jump_and_write_protect;
+        reg [1:0] uo_before;
+        reg [1:0] uo_after_rst;
+        reg [7:0] sr_cap;
+        integer   q;
+        begin
+            $display("=== Test 9: Partial Reprogram (sel=2'b00), Write Protect & Reset ===");
+            @(negedge clk);
+            rst_n         = 1'b0;
+            ena           = 1'b1;
+            ui_in         = 8'd0;
+            ext_o0_low    = 1'b0;
+            ext_data_low  = 1'b0;
+            ext_serial_in = 1'b0;
+            ext_re        = 1'b0;
+            ext_wr_stb    = 1'b0;
+            ext_sel       = 2'b00;
+            ext_uo_sel    = 1'b0;
+            repeat (4) @(posedge clk);
+            @(negedge clk);
+            rst_n = 1'b1;
+
+            for (q = 0; q < 4; q = q + 1) begin
+                wr_cmd(2'b00, q[1:0] * 8'd64);
+                wr_cmd(2'b01, q[0] ? 8'd1 : 8'd0);
+                wr_cmd(2'b01, 8'd3);
+                wr_cmd(2'b01, 8'd2);
+                wr_cmd(2'b01, 8'd3);
+            end
+            wr_cmd(2'b00, 8'd0);
+            wr_cmd(2'b10, 8'hC9); wr_cmd(2'b11, 8'h00);
+            wr_cmd(2'b10, 8'hE0); wr_cmd(2'b11, 8'h00);
+            wr_cmd(2'b10, 8'hC0); wr_cmd(2'b11, 8'h00);
+            wr_cmd(2'b10, 8'hC1); wr_cmd(2'b11, 8'h01);
+
+            wr_cmd(2'b00, 8'h01); wr_cmd(2'b01, 8'd2);
+            wr_cmd(2'b00, 8'h41); wr_cmd(2'b01, 8'd2);
+            wr_cmd(2'b00, 8'h81); wr_cmd(2'b01, 8'd2);
+            wr_cmd(2'b00, 8'hC1); wr_cmd(2'b01, 8'd2);
+            wr_cmd(2'b00, 8'd2);
+            wr_cmd(2'b10, 8'hC1); wr_cmd(2'b11, 8'h02);
+
+            @(negedge clk);
+            ext_sel = 2'b00;
+            ui_in   = 8'h5A;
+            ext_re  = 1'b1;
+            @(posedge clk);
+            ext_serial_in = 1'b1;
+            repeat (4) @(posedge clk);
+            #1;
+            uo_before = uo_out[1:0];
+            read_shift_reg(sr_cap);
+
+            ext_sel    = 2'b11;
+            ui_in      = 8'h00;
+            ext_wr_stb = 1'b1;
+            repeat (3) @(posedge clk);
+            ext_wr_stb = 1'b0;
+            #1;
+
+            ext_re = 1'b0;
+            @(negedge clk);
+            rst_n = 1'b0;
+            repeat (2) @(posedge clk);
+            @(negedge clk);
+            rst_n  = 1'b1;
+            ext_re = 1'b1;
+            #1;
+            uo_after_rst = uo_out[1:0];
+
+            if (uo_before === 2'b10 && sr_cap === 8'h5A &&
+                uo_out[1:0] === 2'b00 && uo_after_rst === 2'b00) begin
+                $display("  PASS Reprogram/Protect/Reset: uo=%b SR=0x%02h after_rst=%b",
+                         uo_before, sr_cap, uo_after_rst);
+                pass_cnt = pass_cnt + 1;
+            end else begin
+                $display("  FAIL Reprogram/Protect/Reset: uo=%b SR=0x%02h after_rst=%b",
+                         uo_before, sr_cap, uo_after_rst);
+                fail_cnt = fail_cnt + 1;
+            end
+        end
+    endtask
+
     initial begin
         pass_cnt = 0;
         fail_cnt = 0;
@@ -430,6 +527,7 @@ module tb_all_protocols;
         test_swd();
         test_spi_master();
         test_jtag();
+        test_addr_jump_and_write_protect();
 
         $display("================================================");
         $display("SUMMARY: %0d CHECKS PASSED, %0d FAILED", pass_cnt, fail_cnt);
