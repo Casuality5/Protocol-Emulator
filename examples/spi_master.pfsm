@@ -1,7 +1,6 @@
-# SPI Master Mode 0 (O0=SCLK, O1=CS_n, DATA_OUT=MOSI, DATA_IN=MISO)
-# Full-duplex 8-bit transfer; O1 returns to 1 on completion
-state 0: baud=1 out=1 o1 o0=0 -> cond(EXT0, 0, 1)
-state 1: baud=4 load out=0 o0=0 -> 2
-state 2: baud=4 out=sr o0=0 -> 3
-state 3: baud=4 shift out=sr o0=1 -> cond(CARRY, 2, 4)
-state 4: baud=4 out=1 o1 o0=0 -> 4
+# SPI Master Mode 0 (uio[0]=SCLK, uio[1]=MOSI, uio[2]=MISO, uo[0]/o1=CS_n)
+state 0: baud=1 out=1  in=pin o1 o0=0 -> cond(0, 1)
+state 1: baud=4 load out=0 in=pin o0=0 -> 2
+state 2: baud=4 out=sr in=pin o0=0 -> 3
+state 3: baud=4 shift out=sr in=pin o0=1 -> done(2, 4)
+state 4: baud=4 out=1  in=pin o1 o0=0 -> 4

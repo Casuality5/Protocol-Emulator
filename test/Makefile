@@ -7,7 +7,7 @@ FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 TEST_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 SRC_DIR = $(TEST_DIR)../src
-PROJECT_SOURCES = project.v
+PROJECT_SOURCES = tt_um_casuality5_pfsm_emulator.v Emulator.v Stateram.v Outputram.v Baudgen.v Shiftreg.v
 
 ifneq ($(GATES),yes)
 
@@ -53,6 +53,6 @@ endif
 # Standalone Verilator verification target (runs without cocotb/iverilog)
 sim_verilator:
 	cd $(TEST_DIR) && python3 ../tools/pfsm_asm.py && \
-	verilator --binary --timing --trace -Wno-TIMESCALEMOD -Wno-WIDTHTRUNC -I. \
-	-Mdir obj_dir_tt --top-module tb_all_protocols ../src/project.v tb_all_protocols.v -o sim_tt && \
+	verilator --binary --timing --trace -Wno-TIMESCALEMOD -Wno-UNOPTFLAT -I. \
+	-Mdir obj_dir_tt --top-module tb_all_protocols $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES)) tb_all_protocols.v -o sim_tt && \
 	./obj_dir_tt/sim_tt

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """
-PFSM Assembler & Tiny Tapeout Bitstream Compiler
+PFSM Assembler & Bitstream Compiler for Emulator (256x6 Stateram + 64x10 Outputram)
 Compiles human-readable .pfsm state tables into:
-  - Byte stream commands for ui_in[7:0] + DEMUX_SEL[1:0] programming
-  - Raw STATERAM (128 x 6) and OUTPUTRAM (64 x 16) images
+  - Byte stream commands (sel[1:0], ui_in[7:0]) for the demux loader
   - test/generated_programs.json (for cocotb)
   - test/generated_programs.vh   (for Verilog testbenches)
   - tools/board_programs.py      (for MicroPython RP2040/RP2350 upload)
@@ -11,26 +10,15 @@ Compiles human-readable .pfsm state tables into:
 
 import argparse
 import json
-import os
 import re
 from pathlib import Path
 
 BAUD_MAP = {"256": 0, "16": 1, "4": 2, "1": 3}
-COND_MAP = {
-    "CARRY": 0,
-    "EXT0": 1,
-    "EXT1": 2,
-    "DATAIN": 3,
-    "DATAOUT": 4,
-    "O0": 5,
-    "MSB": 6,
-    "ZERO": 7,
-}
 
 
 def assemble_file(path: Path):
     text = path.read_text(encoding="utf-8")
-    stateram = [0] * 128
+    stateram = [0] * 256
     outputram = [0] * 64
     used_states = []
 
@@ -53,21 +41,17 @@ def assemble_file(path: Path):
             raise ValueError(f"{path}:{lineno}: duplicate definition for state {sid}")
         used_states.append(sid)
 
-        opts_str = m_state.group(2).strip()
-        tokens = opts_str.split() if opts_str else []
+        tokens = m_state.group(2).strip().split() if m_state.group(2).strip() else []
 
         baud = 3
         load = 0
         shift = 0
-        o11 = 0
-        o10 = 0
-        o9 = 0
-        pp = 0
-        o4 = 0
-        o3 = 0
+        static_out = 1
+        sr_out = 0
+        sr_in_bus = 0
         o2 = 0
         o1 = 0
-        o0 = 0
+        o0 = 1
 
         for tok in tokens:
             if tok.startswith("baud="):
@@ -79,91 +63,87 @@ def assemble_file(path: Path):
                 load = 1
             elif tok == "shift":
                 shift = 1
-            elif tok == "o9":
-                o9 = 1
-            elif tok == "pp":
-                pp = 1
-            elif tok == "o4":
-                o4 = 1
-            elif tok == "o3":
-                o3 = 1
             elif tok == "o2":
                 o2 = 1
             elif tok == "o1":
                 o1 = 1
             elif tok.startswith("o0="):
                 o0 = int(tok.split("=", 1)[1]) & 1
+            elif tok.startswith("in="):
+                val = tok.split("=", 1)[1]
+                if val == "bus":
+                    sr_in_bus = 1
+                elif val == "pin":
+                    sr_in_bus = 0
+                else:
+                    raise ValueError(f"{path}:{lineno}: bad in={val}")
             elif tok.startswith("out="):
                 val = tok.split("=", 1)[1]
                 if val == "0":
-                    o10, o11 = 0, 0
+                    sr_out, static_out = 0, 0
                 elif val == "1":
-                    o10, o11 = 0, 1
+                    sr_out, static_out = 0, 1
                 elif val == "sr":
-                    o10, o11 = 1, 0
+                    sr_out, static_out = 1, 0
                 else:
                     raise ValueError(f"{path}:{lineno}: bad out={val}")
             else:
                 raise ValueError(f"{path}:{lineno}: unknown token '{tok}'")
 
-        m_cond = re.match(r"^cond\(\s*([A-Za-z0-9_]+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$", rhs)
+        m_cond = re.match(r"^cond\(\s*(\d+)\s*,\s*(\d+)\s*\)$", rhs)
+        m_done = re.match(r"^done\(\s*(\d+)\s*,\s*(\d+)\s*\)$", rhs)
+        m_mux = re.match(r"^mux\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$", rhs)
+
         if m_cond:
-            cname = m_cond.group(1).upper()
-            if cname not in COND_MAP:
-                raise ValueError(f"{path}:{lineno}: unknown cond '{cname}'")
-            cond = COND_MAP[cname]
-            n0 = int(m_cond.group(2))
-            n1 = int(m_cond.group(3))
+            n0, n1 = int(m_cond.group(1)), int(m_cond.group(2))
+            targets = (n0, n1, n0, n1)
+        elif m_done:
+            n0, n1 = int(m_done.group(1)), int(m_done.group(2))
+            targets = (n0, n0, n1, n1)
+        elif m_mux:
+            targets = tuple(int(m_mux.group(i)) for i in range(1, 5))
         elif re.match(r"^\d+$", rhs):
-            cond = COND_MAP["ZERO"]
-            n0 = int(rhs)
-            n1 = n0
+            n = int(rhs)
+            targets = (n, n, n, n)
         else:
             raise ValueError(f"{path}:{lineno}: bad transition '{rhs}'")
 
-        if not (0 <= n0 < 64 and 0 <= n1 < 64):
-            raise ValueError(f"{path}:{lineno}: next state out of range 0..63")
+        for nxt in targets:
+            if not (0 <= nxt < 64):
+                raise ValueError(f"{path}:{lineno}: next state {nxt} out of range 0..63")
 
         out_word = (
-            (baud << 14)
-            | (load << 13)
-            | (shift << 12)
-            | (o11 << 11)
-            | (o10 << 10)
-            | (o9 << 9)
-            | (cond << 6)
-            | (pp << 5)
-            | (o4 << 4)
-            | (o3 << 3)
-            | (o2 << 2)
-            | (o1 << 1)
+            (o2 << 9)
+            | (o1 << 8)
+            | (baud << 6)
+            | (load << 5)
+            | (shift << 4)
+            | (static_out << 3)
+            | (sr_out << 2)
+            | (sr_in_bus << 1)
             | o0
         )
         outputram[sid] = out_word
-        stateram[sid] = n0
-        stateram[64 + sid] = n1
+        stateram[0 + sid] = targets[0]
+        stateram[64 + sid] = targets[1]
+        stateram[128 + sid] = targets[2]
+        stateram[192 + sid] = targets[3]
 
-    # Emit exact DEMUX stream commands: list of (demux_sel, byte)
+    # Emit compact DEMUX stream commands: (sel, byte)
     # 0 = SET_ADDR, 1 = WR_STATE(+1), 2 = WR_OUT_LO, 3 = WR_OUT_HI(+1)
     max_state = max(used_states) if used_states else 0
     stream = []
 
-    # Load OUTPUTRAM 0..max_state
     stream.append((0, 0))
     for s in range(max_state + 1):
         w = outputram[s]
         stream.append((2, w & 0xFF))
-        stream.append((3, (w >> 8) & 0xFF))
+        stream.append((3, (w >> 8) & 0x03))
 
-    # Load STATERAM cond=0 (0..max_state)
-    stream.append((0, 0))
-    for s in range(max_state + 1):
-        stream.append((1, stateram[s] & 0x3F))
-
-    # Load STATERAM cond=1 (64..64+max_state)
-    stream.append((0, 64))
-    for s in range(max_state + 1):
-        stream.append((1, stateram[64 + s] & 0x3F))
+    for base in (0, 64, 128, 192):
+        stream.append((0, base))
+        for s in range(max_state + 1):
+            stream.append((1, stateram[base + s] & 0x3F))
 
     return {
         "name": path.stem,
@@ -263,7 +243,7 @@ def main():
     for p in programs:
         print(
             f"Compiled {p['name']:14s}: {p['states']:2d} states -> "
-            f"{len(p['stream']):3d} demux bytes"
+            f"{len(p['stream']):3d} demux writes"
         )
     print(f"Wrote {json_path}, {vh_path}, and {py_path}")
 

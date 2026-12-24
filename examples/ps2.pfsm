@@ -1,12 +1,12 @@
-# PS/2 Device/Host Frame (O0=CLK, DATA_OUT=DATA)
-# Transmits Start=0, 8 data bits (LSB-first), Odd Parity=0, Stop=1; O1=1 DONE
-state 0: baud=1 out=1  o9 o0=1 -> cond(EXT0, 0, 1)
-state 1: baud=4 load out=0 o9 o0=1 -> 2
-state 2: baud=4 out=0  o9 o0=0 -> 3
-state 3: baud=4 out=sr o9 o0=1 -> 4
-state 4: baud=4 shift out=sr o9 o0=0 -> cond(CARRY, 3, 5)
-state 5: baud=4 out=0  o9 o0=1 -> 6
-state 6: baud=4 out=0  o9 o0=0 -> 7
-state 7: baud=4 out=1  o9 o0=1 -> 8
-state 8: baud=4 out=1  o9 o0=0 -> 9
-state 9: baud=4 out=1  o9 o1 o0=1 -> 9
+# PS/2 11-bit Frame (uio[0]=CLK, uio[1]=DATA)
+# Start(0) + 8 Data bits + Odd Parity(0 for 0x1C) + Stop(1)
+state 0: baud=1 out=1  in=pin o0=1 -> cond(0, 1)
+state 1: baud=4 load out=0 in=bus o0=1 -> 2
+state 2: baud=4 out=0  in=bus o0=0 -> 3
+state 3: baud=4 out=sr in=bus o0=1 -> 4
+state 4: baud=4 shift out=sr in=bus o0=0 -> done(3, 5)
+state 5: baud=4 out=0  in=bus o0=1 -> 6
+state 6: baud=4 out=0  in=bus o0=0 -> 7
+state 7: baud=4 out=1  in=bus o0=1 -> 8
+state 8: baud=4 out=1  in=bus o0=0 -> 9
+state 9: baud=4 out=1  in=bus o0=1 -> 9

@@ -1,13 +1,13 @@
-# 1-Wire Open-Drain Master (DATA_OUT=DQ)
-# Writes 1 byte (S1..S4) then reads 1 byte (S5..S10); O2 pulses read window, O1=1 DONE
-state 0:  baud=1  out=1  o9 o0=1 -> cond(EXT0, 0, 1)
-state 1:  baud=1  load out=1 o9 o0=1 -> 2
-state 2:  baud=4  out=0  o9 o0=1 -> 3
-state 3:  baud=16 out=sr o9 o0=1 -> 4
-state 4:  baud=4  shift out=1 o9 o0=1 -> cond(CARRY, 2, 5)
-state 5:  baud=1  load out=1 o9 o2 o0=1 -> 6
-state 6:  baud=4  out=0  o9 o0=1 -> 7
-state 7:  baud=16 shift out=1 o9 o0=1 -> cond(CARRY, 8, 9)
-state 8:  baud=4  out=1  o9 o0=1 -> 6
-state 9:  baud=4  out=1  o9 o0=1 -> 10
-state 10: baud=1  out=1  o9 o1 o0=1 -> 10
+# 1-Wire Master Open-Drain Write (bit-reversed byte) + Read on shared uio[1]
+# Pulses uio[0] (o0) low briefly between write and read phases and on completion
+state 0:  baud=1  out=1  in=pin o0=1 -> cond(0, 1)
+state 1:  baud=1  load out=1 in=bus o0=1 -> 2
+state 2:  baud=4  out=0  in=bus o0=1 -> 3
+state 3:  baud=16 out=sr in=bus o0=1 -> 4
+state 4:  baud=4  shift out=1 in=bus o0=1 -> done(2, 5)
+state 5:  baud=1  load out=1 in=bus o0=0 -> 6
+state 6:  baud=4  out=0  in=bus o0=1 -> 7
+state 7:  baud=16 shift out=1 in=bus o0=1 -> done(8, 9)
+state 8:  baud=4  out=1  in=bus o0=1 -> 6
+state 9:  baud=4  out=1  in=bus o0=1 -> 10
+state 10: baud=1  out=1  in=bus o0=0 -> 10

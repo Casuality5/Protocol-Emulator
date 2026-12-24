@@ -1,8 +1,8 @@
-# UART RX (8N1, LSB-first, 256 clks/bit)
-# Directly watches DATA_IN (uio[2]); pulses O1=1 (uo_out[0]) when captured in SHIFT_REG
-state 0: baud=1   out=1 o0=1 -> cond(DATAIN, 1, 0)
-state 1: baud=1   load out=1 o0=1 -> 2
-state 2: baud=16  shift out=1 o0=1 -> cond(CARRY, 2, 3)
-state 3: baud=1   load out=1 o0=1 -> cond(DATAIN, 4, 0)
-state 4: baud=256 shift out=1 o0=1 -> cond(CARRY, 4, 5)
-state 5: baud=256 out=1 o1 o0=1 -> 0
+# UART RX (8N1, half-bit start verify, captured byte readable via uo_sel=1)
+# Listens on uio[2] (serial_in), pulses uio[0] (o0) low when byte is ready
+state 0: baud=1   out=1 in=pin o0=1 -> cond(1, 0)
+state 1: baud=1   load out=1 in=pin o0=1 -> 2
+state 2: baud=16  shift out=1 in=pin o0=1 -> done(2, 3)
+state 3: baud=1   load out=1 in=pin o0=1 -> cond(4, 0)
+state 4: baud=256 shift out=1 in=pin o0=1 -> done(4, 5)
+state 5: baud=256 out=1 in=pin o0=0 -> 0
